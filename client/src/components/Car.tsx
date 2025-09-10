@@ -1,0 +1,177 @@
+import { useRef, useState } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useKeyboardControls } from "@react-three/drei";
+import * as THREE from "three";
+import { Controls } from "./CarSimulator";
+import { checkCollision } from "../utils/collision";
+
+// Obstacle positions for collision detection
+const obstaclePositions = [
+  { x: 5, z: 5 },
+  { x: -8, z: 3 },
+  { x: 0, z: -8 },
+  { x: 10, z: -5 },
+  { x: -12, z: -10 },
+  { x: 8, z: 12 },
+  { x: -5, z: 15 },
+  { x: 15, z: 8 },
+];
+
+export default function Car() {
+  const carRef = useRef<THREE.Mesh>(null!);
+  const { camera } = useThree();
+  const [subscribe, get] = useKeyboardControls<Controls>();
+  
+  // Car state
+  const [position, setPosition] = useState({ x: 0, y: 0.5, z: 0 });
+  const [rotation, setRotation] = useState(0);
+  const [velocity, setVelocity] = useState({ x: 0, z: 0 });
+
+  // Car physics constants
+  const acceleration = 0.02;
+  const maxSpeed = 0.3;
+  const turnSpeed = 0.03;
+  const friction = 0.95;
+
+  useFrame((state, delta) => {
+    const controls = get();
+    let newVelocity = { ...velocity };
+    let newRotation = rotation;
+    let newPosition = { ...position };
+
+    // Handle input
+    if (controls.forward) {
+      console.log("Moving forward");
+      newVelocity.x += Math.sin(rotation) * acceleration;
+      newVelocity.z += Math.cos(rotation) * acceleration;
+    }
+    
+    if (controls.backward) {
+      console.log("Moving backward");
+      newVelocity.x -= Math.sin(rotation) * acceleration * 0.7;
+      newVelocity.z -= Math.cos(rotation) * acceleration * 0.7;
+    }
+    
+    if (controls.left) {
+      console.log("Turning left");
+      newRotation += turnSpeed;
+    }
+    
+    if (controls.right) {
+      console.log("Turning right");
+      newRotation -= turnSpeed;
+    }
+
+    // Apply friction
+    newVelocity.x *= friction;
+    newVelocity.z *= friction;
+
+    // Limit max speed
+    const currentSpeed = Math.sqrt(newVelocity.x * newVelocity.x + newVelocity.z * newVelocity.z);
+    if (currentSpeed > maxSpeed) {
+      newVelocity.x = (newVelocity.x / currentSpeed) * maxSpeed;
+      newVelocity.z = (newVelocity.z / currentSpeed) * maxSpeed;
+    }
+
+    // Calculate new position
+    const proposedPosition = {
+      x: newPosition.x + newVelocity.x,
+      y: newPosition.y,
+      z: newPosition.z + newVelocity.z
+    };
+
+    // Check boundary collisions (20x20 area)
+    if (proposedPosition.x > 20 || proposedPosition.x < -20 ||
+        proposedPosition.z > 20 || proposedPosition.z < -20) {
+      // Bounce off boundaries
+      if (proposedPosition.x > 20 || proposedPosition.x < -20) {
+        newVelocity.x *= -0.5;
+      }
+      if (proposedPosition.z > 20 || proposedPosition.z < -20) {
+        newVelocity.z *= -0.5;
+      }
+    } else {
+      // Check obstacle collisions
+      let hasCollision = false;
+      
+      for (const obstacle of obstaclePositions) {
+        if (checkCollision(
+          { x: proposedPosition.x, z: proposedPosition.z, width: 2, height: 1.2 },
+          { x: obstacle.x, z: obstacle.z, width: 2, height: 2 }
+        )) {
+          hasCollision = true;
+          console.log("Collision detected!");
+          break;
+        }
+      }
+
+      if (hasCollision) {
+        // Stop the car and reverse slightly
+        newVelocity.x *= -0.3;
+        newVelocity.z *= -0.3;
+      } else {
+        newPosition = proposedPosition;
+      }
+    }
+
+    // Update state
+    setPosition(newPosition);
+    setRotation(newRotation);
+    setVelocity(newVelocity);
+
+    // Update car mesh
+    if (carRef.current) {
+      carRef.current.position.set(newPosition.x, newPosition.y, newPosition.z);
+      carRef.current.rotation.y = newRotation;
+    }
+
+    // Update camera to follow car with smooth interpolation
+    const idealCameraPosition = new THREE.Vector3(
+      newPosition.x - Math.sin(newRotation) * 12,
+      8,
+      newPosition.z - Math.cos(newRotation) * 12
+    );
+
+    const lookAtPosition = new THREE.Vector3(
+      newPosition.x,
+      newPosition.y,
+      newPosition.z
+    );
+
+    // Smoothly interpolate camera position
+    camera.position.lerp(idealCameraPosition, 0.05);
+    camera.lookAt(lookAtPosition);
+  });
+
+  return (
+    <mesh ref={carRef} position={[position.x, position.y, position.z]} castShadow>
+      {/* Car body */}
+      <boxGeometry args={[2, 1, 4]} />
+      <meshLambertMaterial color="#ff4444" />
+      
+      {/* Car roof */}
+      <mesh position={[0, 0.7, -0.5]} castShadow>
+        <boxGeometry args={[1.6, 0.8, 2]} />
+        <meshLambertMaterial color="#cc2222" />
+      </mesh>
+      
+      {/* Wheels */}
+      <mesh position={[-1.2, -0.5, 1.5]} castShadow>
+        <cylinderGeometry args={[0.3, 0.3, 0.3, 8]} />
+        <meshLambertMaterial color="#222222" />
+      </mesh>
+      <mesh position={[1.2, -0.5, 1.5]} castShadow>
+        <cylinderGeometry args={[0.3, 0.3, 0.3, 8]} />
+        <meshLambertMaterial color="#222222" />
+      </mesh>
+      <mesh position={[-1.2, -0.5, -1.5]} castShadow>
+        <cylinderGeometry args={[0.3, 0.3, 0.3, 8]} />
+        <meshLambertMaterial color="#222222" />
+      </mesh>
+      <mesh position={[1.2, -0.5, -1.5]} castShadow>
+        <cylinderGeometry args={[0.3, 0.3, 0.3, 8]} />
+        <meshLambertMaterial color="#222222" />
+      </mesh>
+    </mesh>
+  );
+}
