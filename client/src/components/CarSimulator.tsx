@@ -141,7 +141,7 @@ export default function CarSimulator() {
             preserveDrawingBuffer: false
           }}
           onCreated={(state) => {
-            console.log('Canvas created successfully', state.gl.capabilities);
+            console.log('Canvas created successfully - WebGL context initialized');
           }}
           onError={handleCanvasError}
         >

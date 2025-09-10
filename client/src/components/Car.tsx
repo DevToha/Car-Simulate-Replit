@@ -26,52 +26,73 @@ export default function Car() {
   const [position, setPosition] = useState({ x: 0, y: 0.5, z: 0 });
   const [rotation, setRotation] = useState(0);
   const [velocity, setVelocity] = useState({ x: 0, z: 0 });
+  const [speed, setSpeed] = useState(0);
+  const [steeringAngle, setSteeringAngle] = useState(0);
 
-  // Car physics constants
-  const acceleration = 0.02;
-  const maxSpeed = 0.3;
-  const turnSpeed = 0.03;
-  const friction = 0.95;
+  // Realistic car physics constants
+  const maxAcceleration = 0.025;
+  const maxSpeed = 0.4;
+  const maxReverseSpeed = 0.15;
+  const friction = 0.92;
+  const brakingFriction = 0.85;
+  const maxSteeringAngle = Math.PI / 4; // 45 degrees
+  const steeringSpeed = 0.05;
+  const steeringReturn = 0.08; // How quickly steering returns to center
+  const wheelbase = 2.5; // Distance between front and rear axles
 
   useFrame((state, delta) => {
     const controls = get();
     let newVelocity = { ...velocity };
     let newRotation = rotation;
     let newPosition = { ...position };
+    let newSpeed = speed;
+    let newSteeringAngle = steeringAngle;
 
-    // Handle input
+    // Realistic car steering input - only steer when moving
+    if (controls.left && Math.abs(newSpeed) > 0.01) {
+      newSteeringAngle = Math.min(newSteeringAngle + steeringSpeed, maxSteeringAngle);
+    } else if (controls.right && Math.abs(newSpeed) > 0.01) {
+      newSteeringAngle = Math.max(newSteeringAngle - steeringSpeed, -maxSteeringAngle);
+    } else {
+      // Return steering to center when no input
+      if (Math.abs(newSteeringAngle) < steeringReturn) {
+        newSteeringAngle = 0;
+      } else {
+        newSteeringAngle *= (1 - steeringReturn);
+      }
+    }
+
+    // Acceleration and braking
     if (controls.forward) {
-      console.log("Moving forward");
-      newVelocity.x += Math.sin(rotation) * acceleration;
-      newVelocity.z += Math.cos(rotation) * acceleration;
-    }
-    
-    if (controls.backward) {
-      console.log("Moving backward");
-      newVelocity.x -= Math.sin(rotation) * acceleration * 0.7;
-      newVelocity.z -= Math.cos(rotation) * acceleration * 0.7;
-    }
-    
-    if (controls.left) {
-      console.log("Turning left");
-      newRotation += turnSpeed;
-    }
-    
-    if (controls.right) {
-      console.log("Turning right");
-      newRotation -= turnSpeed;
+      newSpeed = Math.min(newSpeed + maxAcceleration, maxSpeed);
+    } else if (controls.backward) {
+      if (newSpeed > 0.05) {
+        // Braking when moving forward
+        newSpeed = Math.max(newSpeed * brakingFriction, 0);
+      } else {
+        // Reverse when stopped or moving slowly
+        newSpeed = Math.max(newSpeed - maxAcceleration * 0.7, -maxReverseSpeed);
+      }
+    } else {
+      // Coast with friction
+      if (Math.abs(newSpeed) < 0.001) {
+        newSpeed = 0;
+      } else {
+        newSpeed *= friction;
+      }
     }
 
-    // Apply friction
-    newVelocity.x *= friction;
-    newVelocity.z *= friction;
-
-    // Limit max speed
-    const currentSpeed = Math.sqrt(newVelocity.x * newVelocity.x + newVelocity.z * newVelocity.z);
-    if (currentSpeed > maxSpeed) {
-      newVelocity.x = (newVelocity.x / currentSpeed) * maxSpeed;
-      newVelocity.z = (newVelocity.z / currentSpeed) * maxSpeed;
+    // Calculate turning based on speed and steering angle (bicycle model)
+    if (Math.abs(newSpeed) > 0.001 && Math.abs(newSteeringAngle) > 0.001) {
+      const turnRadius = wheelbase / Math.tan(Math.abs(newSteeringAngle));
+      const angularVelocity = newSpeed / turnRadius;
+      const turnDirection = newSteeringAngle > 0 ? 1 : -1;
+      newRotation += angularVelocity * turnDirection;
     }
+
+    // Update velocity based on speed and direction
+    newVelocity.x = Math.sin(newRotation) * newSpeed;
+    newVelocity.z = Math.cos(newRotation) * newSpeed;
 
     // Calculate new position
     const proposedPosition = {
@@ -100,7 +121,6 @@ export default function Car() {
           { x: obstacle.x, z: obstacle.z, width: 2, height: 2 }
         )) {
           hasCollision = true;
-          console.log("Collision detected!");
           break;
         }
       }
@@ -118,6 +138,8 @@ export default function Car() {
     setPosition(newPosition);
     setRotation(newRotation);
     setVelocity(newVelocity);
+    setSpeed(newSpeed);
+    setSteeringAngle(newSteeringAngle);
 
     // Update car mesh
     if (carRef.current) {
