@@ -5,18 +5,10 @@ import * as THREE from "three";
 import { Controls } from "./CarSimulator";
 import { checkCollision } from "../utils/collision";
 import { useAudio } from "../lib/stores/useAudio";
+import { getObstacleData } from "./Obstacles";
 
-// Obstacle positions for collision detection
-const obstaclePositions = [
-  { x: 5, z: 5 },
-  { x: -8, z: 3 },
-  { x: 0, z: -8 },
-  { x: 10, z: -5 },
-  { x: -12, z: -10 },
-  { x: 8, z: 12 },
-  { x: -5, z: 15 },
-  { x: 15, z: 8 },
-];
+// Get obstacle data for collision detection
+const obstacleData = getObstacleData();
 
 export default function Car() {
   const carRef = useRef<THREE.Mesh>(null!);
@@ -128,13 +120,18 @@ export default function Car() {
         newVelocity.z *= -0.5;
       }
     } else {
-      // Check obstacle collisions
+      // Check obstacle collisions using new obstacle data
       let hasCollision = false;
       
-      for (const obstacle of obstaclePositions) {
+      for (const obstacle of obstacleData) {
         if (checkCollision(
           { x: proposedPosition.x, z: proposedPosition.z, width: 2, height: 1.2 },
-          { x: obstacle.x, z: obstacle.z, width: 2, height: 2 }
+          { 
+            x: obstacle.position[0], 
+            z: obstacle.position[2], 
+            width: obstacle.size[0], 
+            height: obstacle.size[2] 
+          }
         )) {
           hasCollision = true;
           break;
