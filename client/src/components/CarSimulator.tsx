@@ -8,22 +8,7 @@ import Checkpoints from "./Checkpoints";
 import GameUI from "./GameUI";
 import { useAudio } from "../lib/stores/useAudio";
 import { useGame } from "../lib/stores/useGame";
-import * as THREE from "three";
-
-// Define control keys for the car
-enum Controls {
-  forward = 'forward',
-  backward = 'backward',
-  left = 'left',
-  right = 'right',
-}
-
-const keyMap = [
-  { name: Controls.forward, keys: ['ArrowUp', 'KeyW'] },
-  { name: Controls.backward, keys: ['ArrowDown', 'KeyS'] },
-  { name: Controls.left, keys: ['ArrowLeft', 'KeyA'] },
-  { name: Controls.right, keys: ['ArrowRight', 'KeyD'] },
-];
+import { keyMap } from "../types/controls";
 
 // WebGL fallback component
 function WebGLFallback() {
@@ -191,4 +176,3 @@ export default function CarSimulator() {
   );
 }
 
-export { Controls };
