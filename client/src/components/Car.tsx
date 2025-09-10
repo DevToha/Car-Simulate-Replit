@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useKeyboardControls } from "@react-three/drei";
 import * as THREE from "three";
 import { Controls } from "./CarSimulator";
 import { checkCollision } from "../utils/collision";
+import { useAudio } from "../lib/stores/useAudio";
 
 // Obstacle positions for collision detection
 const obstaclePositions = [
@@ -21,6 +22,7 @@ export default function Car() {
   const carRef = useRef<THREE.Mesh>(null!);
   const { camera } = useThree();
   const [subscribe, get] = useKeyboardControls<Controls>();
+  const { updateEngineSound, playHit, setEngineSound, stopEngineSound } = useAudio();
   
   // Car state
   const [position, setPosition] = useState({ x: 0, y: 0.5, z: 0 });
@@ -28,6 +30,7 @@ export default function Car() {
   const [velocity, setVelocity] = useState({ x: 0, z: 0 });
   const [speed, setSpeed] = useState(0);
   const [steeringAngle, setSteeringAngle] = useState(0);
+  const [lastCollisionTime, setLastCollisionTime] = useState(0);
 
   // Realistic car physics constants
   const maxAcceleration = 0.025;
@@ -39,6 +42,19 @@ export default function Car() {
   const steeringSpeed = 0.05;
   const steeringReturn = 0.08; // How quickly steering returns to center
   const wheelbase = 2.5; // Distance between front and rear axles
+
+  // Initialize audio system
+  useEffect(() => {
+    const engineAudio = new Audio('/sounds/background.mp3');
+    engineAudio.loop = true;
+    engineAudio.volume = 0.1;
+    setEngineSound(engineAudio);
+
+    // Cleanup on component unmount
+    return () => {
+      stopEngineSound();
+    };
+  }, [setEngineSound, stopEngineSound]);
 
   useFrame((state, delta) => {
     const controls = get();
@@ -126,13 +142,25 @@ export default function Car() {
       }
 
       if (hasCollision) {
+        // Play collision sound with debouncing (max once every 500ms)
+        const currentTime = Date.now();
+        if (currentTime - lastCollisionTime > 500) {
+          playHit();
+          setLastCollisionTime(currentTime);
+        }
+        
         // Stop the car and reverse slightly
         newVelocity.x *= -0.3;
         newVelocity.z *= -0.3;
+        newSpeed *= 0.5; // Reduce speed on collision
       } else {
         newPosition = proposedPosition;
       }
     }
+
+    // Update engine sound based on current speed and acceleration
+    const isAccelerating = controls.forward;
+    updateEngineSound(newSpeed, isAccelerating);
 
     // Update state
     setPosition(newPosition);

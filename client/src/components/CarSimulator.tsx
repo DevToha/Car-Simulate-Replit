@@ -5,6 +5,7 @@ import Car from "./Car";
 import Environment from "./Environment";
 import Obstacles from "./Obstacles";
 import GameUI from "./GameUI";
+import { useAudio } from "../lib/stores/useAudio";
 import * as THREE from "three";
 
 // Define control keys for the car
@@ -73,8 +74,19 @@ function WebGLFallback() {
 export default function CarSimulator() {
   const [webglSupported, setWebglSupported] = useState<boolean | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
+  const { setHitSound, setSuccessSound } = useAudio();
 
   useEffect(() => {
+    // Initialize audio system
+    const hitAudio = new Audio('/sounds/hit.mp3');
+    const successAudio = new Audio('/sounds/success.mp3');
+    
+    hitAudio.volume = 0.3;
+    successAudio.volume = 0.4;
+    
+    setHitSound(hitAudio);
+    setSuccessSound(successAudio);
+
     // Check WebGL support
     try {
       const canvas = document.createElement('canvas');
@@ -85,7 +97,7 @@ export default function CarSimulator() {
       console.error('WebGL check failed:', error);
       setWebglSupported(false);
     }
-  }, []);
+  }, [setHitSound, setSuccessSound]);
 
   const handleCanvasError = (error: any) => {
     console.error('Canvas rendering error:', error);
