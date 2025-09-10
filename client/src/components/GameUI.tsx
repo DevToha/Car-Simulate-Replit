@@ -1,7 +1,9 @@
 import { useState, useEffect } from "react";
+import { useGame } from "../lib/stores/useGame";
 
 export default function GameUI() {
   const [showInstructions, setShowInstructions] = useState(true);
+  const { score, collectedCheckpoints, totalCheckpoints, phase } = useGame();
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -43,7 +45,7 @@ export default function GameUI() {
             <p>⬅️ A/← - Turn Left</p>
             <p>➡️ D/→ - Turn Right</p>
             <p style={{ marginTop: '15px', fontSize: '14px', color: '#cccccc' }}>
-              Avoid obstacles and stay within the boundaries!
+              Avoid obstacles and collect green checkpoints for points!
             </p>
           </div>
           <button
@@ -64,18 +66,33 @@ export default function GameUI() {
         </div>
       )}
       
-      {/* Game info */}
+      {/* Game info and scoring */}
       <div style={{
         position: 'absolute',
         top: '20px',
         left: '20px',
-        background: 'rgba(0, 0, 0, 0.7)',
+        background: 'rgba(0, 0, 0, 0.8)',
         padding: '15px',
         borderRadius: '8px',
-        fontSize: '14px'
+        fontSize: '14px',
+        minWidth: '200px'
       }}>
-        <div style={{ marginBottom: '5px' }}>🚗 3D Car Simulator</div>
-        <div style={{ color: '#cccccc' }}>Navigate around obstacles</div>
+        <div style={{ marginBottom: '5px', fontWeight: 'bold' }}>🚗 Car Simulator</div>
+        <div style={{ marginBottom: '8px' }}>
+          <div>Score: <span style={{ color: '#FFD700', fontWeight: 'bold' }}>{score}</span></div>
+        </div>
+        <div style={{ marginBottom: '5px' }}>
+          <div style={{ color: '#cccccc' }}>
+            Checkpoints: <span style={{ color: '#00FF00' }}>
+              {collectedCheckpoints.size}/{totalCheckpoints}
+            </span>
+          </div>
+        </div>
+        {collectedCheckpoints.size === totalCheckpoints && phase !== 'ended' && (
+          <div style={{ color: '#00FF00', fontSize: '12px', marginTop: '8px' }}>
+            🎉 All checkpoints collected!
+          </div>
+        )}
       </div>
       
       {/* Controls reminder */}

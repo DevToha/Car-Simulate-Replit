@@ -4,8 +4,10 @@ import { useState, useEffect } from "react";
 import Car from "./Car";
 import Environment from "./Environment";
 import Obstacles from "./Obstacles";
+import Checkpoints from "./Checkpoints";
 import GameUI from "./GameUI";
 import { useAudio } from "../lib/stores/useAudio";
+import { useGame } from "../lib/stores/useGame";
 import * as THREE from "three";
 
 // Define control keys for the car
@@ -75,6 +77,7 @@ export default function CarSimulator() {
   const [webglSupported, setWebglSupported] = useState<boolean | null>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
   const { setHitSound, setSuccessSound } = useAudio();
+  const { collectedCheckpoints } = useGame();
 
   useEffect(() => {
     // Initialize audio system
@@ -178,6 +181,7 @@ export default function CarSimulator() {
           {/* Game components */}
           <Environment />
           <Obstacles />
+          <Checkpoints collectedCheckpoints={collectedCheckpoints} />
           <Car />
         </Canvas>
         

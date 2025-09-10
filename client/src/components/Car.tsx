@@ -5,16 +5,20 @@ import * as THREE from "three";
 import { Controls } from "./CarSimulator";
 import { checkCollision } from "../utils/collision";
 import { useAudio } from "../lib/stores/useAudio";
+import { useGame } from "../lib/stores/useGame";
 import { getObstacleData } from "./Obstacles";
+import { getCheckpointData } from "./Checkpoints";
 
-// Get obstacle data for collision detection
+// Get obstacle and checkpoint data for collision detection
 const obstacleData = getObstacleData();
+const checkpointData = getCheckpointData();
 
 export default function Car() {
   const carRef = useRef<THREE.Mesh>(null!);
   const { camera } = useThree();
   const [subscribe, get] = useKeyboardControls<Controls>();
-  const { updateEngineSound, playHit, setEngineSound, stopEngineSound } = useAudio();
+  const { updateEngineSound, playHit, playSuccess, setEngineSound, stopEngineSound } = useAudio();
+  const { collectCheckpoint, collectedCheckpoints } = useGame();
   
   // Car state
   const [position, setPosition] = useState({ x: 0, y: 0.5, z: 0 });
@@ -152,6 +156,24 @@ export default function Car() {
         newSpeed *= 0.5; // Reduce speed on collision
       } else {
         newPosition = proposedPosition;
+      }
+    }
+
+    // Check checkpoint collisions
+    for (const checkpoint of checkpointData) {
+      if (!collectedCheckpoints.has(checkpoint.id)) {
+        if (checkCollision(
+          { x: newPosition.x, z: newPosition.z, width: 2, height: 1.2 },
+          { 
+            x: checkpoint.position[0], 
+            z: checkpoint.position[2], 
+            width: checkpoint.size[0], 
+            height: checkpoint.size[2] 
+          }
+        )) {
+          collectCheckpoint(checkpoint.id);
+          playSuccess();
+        }
       }
     }
 
